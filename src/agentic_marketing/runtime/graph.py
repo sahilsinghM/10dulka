@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+
+from ..agents.content_seo import ContentSeoAgent
+from ..governance.guardrails import apply_guardrails, requires_human_approval
+from ..memory.store import MemoryStore
+from ..models import Brief, Decision, ProposedAction, Tenant
+from ..orchestrator.cmo_agent import Orchestrator
+from .checkpointer import make_checkpointer
+from .state import CampaignState
+
+TenantLookup = Callable[[str], Tenant]
+
+
+def build_graph(
+    memory: MemoryStore | None = None,
+    tenant_lookup: TenantLookup | None = None,
+    checkpointer: Any | None = None,
+):
+    """Wire the Phase 0 orchestration graph:
+
+        orchestrate -> run_agent -> approval_gate -[interrupt]- -> finalize
+
+    ``approval_gate`` pauses with ``interrupt()`` whenever an action needs a
+    human; the checkpointer persists state so the run resumes when the decision
+    arrives (seconds or days later). ``finalize`` writes a reflection to memory
+    so outcomes compound.
+    """
+    memory = memory or MemoryStore.create()
+    orchestrator = Orchestrator()
+    agents = {"content_seo": ContentSeoAgent(memory)}
+    tenant_lookup = tenant_lookup or (lambda tid: Tenant(id=tid, name=tid))
+
+    def orchestrate(state: CampaignState) -> CampaignState:
+        brief = Brief(**state["brief"])
+        return {"route": orchestrator.route(brief)}
+
+    def run_agent(state: CampaignState) -> CampaignState:
+        brief = Brief(**state["brief"])
+        tenant = tenant_lookup(brief.tenant_id)
+        result = agents[state["route"]].run(brief)
+        actions = [apply_guardrails(a, tenant) for a in result.proposed_actions]
+        return {
+            "draft": result.draft,
+            "proposed_actions": [a.model_dump(mode="json") for a in actions],
+        }
+
+    def approval_gate(state: CampaignState) -> CampaignState:
+        brief = Brief(**state["brief"])
+        tenant = tenant_lookup(brief.tenant_id)
+        actions = [ProposedAction(**a) for a in state.get("proposed_actions", [])]
+        if any(requires_human_approval(a, tenant) for a in actions):
+            # Pause here. Resume with Command(resume=<ApprovalDecision dict>).
+            decision = interrupt({"proposed_actions": state.get("proposed_actions", [])})
+            return {"approval": decision}
+        return {"approval": {"decision": Decision.approve.value, "auto": True}}
+
+    def finalize(state: CampaignState) -> CampaignState:
+        brief = Brief(**state["brief"])
+        approval = state.get("approval") or {}
+        decision = approval.get("decision", Decision.reject.value)
+        memory.remember(
+            brief.tenant_id,
+            f"Brief '{brief.goal}' -> decision={decision}.",
+            role=state.get("route"),
+            metadata={"brief_id": brief.id, "decision": decision},
+        )
+        return {"result": {"decision": decision, "shipped": decision == Decision.approve.value}}
+
+    g = StateGraph(CampaignState)
+    g.add_node("orchestrate", orchestrate)
+    g.add_node("run_agent", run_agent)
+    g.add_node("approval_gate", approval_gate)
+    g.add_node("finalize", finalize)
+    g.add_edge(START, "orchestrate")
+    g.add_edge("orchestrate", "run_agent")
+    g.add_edge("run_agent", "approval_gate")
+    g.add_edge("approval_gate", "finalize")
+    g.add_edge("finalize", END)
+
+    return g.compile(checkpointer=checkpointer or make_checkpointer())

@@ -1,0 +1,37 @@
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration. Reads from environment / .env.
+
+    Everything is optional so the scaffold imports and the smoke tests run
+    offline. When a key is absent the relevant component falls back to a local
+    stub (LLM drafting, Mem0, checkpointing).
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
+
+    # Models (agents use Sonnet for cost; route a larger Opus model to the
+    # orchestrator once it does real cross-agent planning).
+    anthropic_api_key: str = ""
+    model: str = "claude-sonnet-4-6"
+
+    # Memory plane (Mem0). Empty -> in-process fallback store.
+    mem0_api_key: str = ""
+
+    # Durable checkpointing. Empty -> in-memory saver (Phase 0). Set a Postgres
+    # URL for cross-restart, multi-process resume in production.
+    database_url: str = ""
+
+    @property
+    def llm_enabled(self) -> bool:
+        return bool(self.anthropic_api_key)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
