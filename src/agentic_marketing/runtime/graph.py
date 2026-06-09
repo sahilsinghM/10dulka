@@ -7,6 +7,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from ..agents.content_seo import ContentSeoAgent
+from ..agents.creative import CreativeStudio
+from ..agents.performance import PerformanceAgent
 from ..governance.guardrails import apply_guardrails, requires_human_approval
 from ..memory.store import MemoryStore
 from ..models import Brief, Decision, ProposedAction, Tenant
@@ -35,7 +37,11 @@ def build_graph(
     """
     memory = memory or MemoryStore.create()
     orchestrator = Orchestrator()
-    agents = {"content_seo": ContentSeoAgent(memory)}
+    creative = CreativeStudio(memory)
+    agents = {
+        "content_seo": ContentSeoAgent(memory),
+        "performance": PerformanceAgent(memory, creative),
+    }
     tenant_lookup = tenant_lookup or (lambda tid: Tenant(id=tid, name=tid))
 
     def orchestrate(state: CampaignState) -> CampaignState:
@@ -45,8 +51,11 @@ def build_graph(
     def run_agent(state: CampaignState) -> CampaignState:
         brief = Brief(**state["brief"])
         tenant = tenant_lookup(brief.tenant_id)
-        result = agents[state["route"]].run(brief)
+        result = agents[state["route"]].run(brief, tenant.brand_voice)
         actions = [apply_guardrails(a, tenant) for a in result.proposed_actions]
+        # Orchestrator arbitrates shared budget across competing briefs.
+        committed = ledger.committed_spend(brief.tenant_id) if ledger is not None else 0.0
+        actions = orchestrator.arbitrate_budget(actions, tenant, committed)
         return {
             "draft": result.draft,
             "proposed_actions": [a.model_dump(mode="json") for a in actions],

@@ -155,8 +155,10 @@ def system_health(tenant_id: str | None = None) -> dict:
             for c in _connectors.list()
         ],
         "agents": [
-            {"role": "content_seo", "kind": "wedge"},
+            {"role": "content_seo", "kind": "vertical"},
+            {"role": "performance", "kind": "vertical"},
             {"role": "analytics", "kind": "horizontal"},
+            {"role": "creative", "kind": "horizontal"},
         ],
         "counts": {
             "in_flight": count("awaiting_approval"),

@@ -214,8 +214,10 @@ as preference signal** — the system gets more trusted over time, which is the 
   outcomes, the reflection step distils a reusable lesson into per-role memory, and the
   orchestrator reports ROI. Metrics stubbed/injectable (GA4/GSC drop-in behind `MetricsProvider`);
   measurement is API-triggered (durable scheduling deferred to Phase 2-3).
-- **Phase 2 — Add one adjacent vertical** (e.g., Performance 5 next to Content 3) and the
-  **Creative Studio (10)** service. Test orchestrator arbitration (shared budget, shared brand voice).
+- **Phase 2 — Add one adjacent vertical.** ✅ *Shipped.* Performance agent (role 5) next to
+  Content/SEO + the Creative Studio (role 10) service; orchestrator now classifies/routes between
+  verticals and arbitrates **shared budget** (blocks spend past the tenant cap across competing
+  briefs) and **shared brand voice** (both verticals read it).
 - **Phase 3 — Breadth + supervised autonomy.** Expand role coverage; flip low-risk actions to
   auto-approve within guardrails; harden evals/guardrails.
 - **Cross-cutting from day 1:** per-tenant isolation, audit log, **eval harness** (golden tasks +

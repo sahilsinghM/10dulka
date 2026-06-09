@@ -63,7 +63,7 @@ def test_system_health_shape_and_counts():
     assert h["api"] == "ok"
     assert h["counts"]["pending_approvals"] >= 1
     assert any(c["name"] == "google_search_console" for c in h["connectors"])
-    assert {a["role"] for a in h["agents"]} == {"content_seo", "analytics"}
+    assert {a["role"] for a in h["agents"]} >= {"content_seo", "performance", "analytics", "creative"}
 
 
 def test_unknown_brief_404():

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ..models import Brief
+from ..models import Brief, ProposedAction, Tenant
 from ..runtime.ledger import OutcomeLedger
 
 
@@ -17,9 +17,34 @@ class Orchestrator:
         # Decompose a high-level goal into sub-briefs. Phase 0 = identity.
         return [brief]
 
+    # Keywords that route a brief to the paid/performance vertical.
+    _PAID_HINTS = ("paid", "ads", "ad ", "ppc", "campaign", "performance", "google ads", "meta")
+
     def route(self, brief: Brief) -> str:
-        # Map a brief to exactly one owning sub-agent role (MECE).
+        # Map a brief to exactly one owning sub-agent role (MECE). Phase 2 adds a
+        # second vertical, so the orchestrator now classifies intent.
+        text = f"{brief.goal} {brief.channel or ''}".lower()
+        if any(h in text for h in self._PAID_HINTS):
+            return "performance"
         return "content_seo"
+
+    def arbitrate_budget(
+        self, actions: list[ProposedAction], tenant: Tenant, committed_spend: float
+    ) -> list[ProposedAction]:
+        """Shared-budget arbitration across competing briefs: block any action
+        whose cost would push the tenant past its monthly budget. No cap (0) =
+        no arbitration."""
+        if tenant.monthly_budget_usd <= 0:
+            return actions
+        remaining = tenant.monthly_budget_usd - committed_spend
+        for a in actions:
+            if a.cost_usd > remaining:
+                a.blocked = True
+                a.block_reasons.append(
+                    f"exceeds remaining budget ${remaining:.2f} "
+                    f"(committed ${committed_spend:.2f} of ${tenant.monthly_budget_usd:.2f})"
+                )
+        return actions
 
     def report(self, tenant_id: str, ledger: OutcomeLedger) -> dict:
         """Aggregate measured outcomes into a tenant ROI summary."""

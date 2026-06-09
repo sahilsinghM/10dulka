@@ -6,9 +6,11 @@ memory, MCP connectors, skills, and context. Humans stay in the loop: agents *pr
 *approve*, and outcomes are written back to memory so the system compounds.
 
 This repo covers **Phase 0** (orchestrator + a single Content & SEO sub-agent + Mem0 memory +
-guardrails + a human-in-the-loop approval inbox, on LangGraph) and **Phase 1** (an Analytics
-agent that *closes the measurement loop*: a shipped action is measured, the outcome is reflected
-into a reusable lesson, and the next similar brief retrieves it — so the org compounds).
+guardrails + a human-in-the-loop approval inbox, on LangGraph), **Phase 1** (an Analytics agent
+that *closes the measurement loop*: a shipped action is measured, the outcome is reflected into a
+reusable lesson, and the next similar brief retrieves it — so the org compounds), and **Phase 2**
+(a second **Performance** vertical + a **Creative Studio** service, with the orchestrator routing
+between verticals and arbitrating shared budget + brand voice).
 
 > Full first-principles design (MECE role taxonomy, metrics, data sources, tools, memory
 > architecture, build sequence, and landscape) lives in `docs/design.md`.
@@ -45,7 +47,7 @@ reversible actions to supervised autonomy.
 |---|---|
 | `runtime/` | LangGraph graph, state, durable checkpointer, outcome ledger, measurement service, brief registry |
 | `orchestrator/` | CMO agent: decompose brief → route + ROI reporting |
-| `agents/` | base sub-agent + `content_seo` wedge + `analytics` (role 8) |
+| `agents/` | verticals `content_seo` + `performance`; horizontal services `analytics` + `creative` |
 | `memory/` | Mem0 wrapper, per-tenant namespacing |
 | `tools/` | MCP connector registry + metrics provider (GA4/GSC drop-in) |
 | `governance/` | `ProposedAction` guardrails + approval policy |
@@ -100,10 +102,11 @@ npm run dev                                              # http://localhost:3000
 Walk the loop in the browser: **New brief** → it appears in **Approvals** → Approve → status flips to
 shipped → open the brief → **Measure** → the **Dashboard** win-rate / counts update live.
 
-## Next (Phase 2+)
+## Next (Phase 3+)
 
-With the measurement loop closed, add a second vertical (Performance, role 5) next to Content/SEO
-plus the Creative Studio service, and test orchestrator arbitration (shared budget / brand voice).
-Then breadth + supervised autonomy. Memory and measurement come before breadth — see
-`docs/design.md`. Still stubbed for now: live GA4/GSC connectors (drop in behind `MetricsProvider`),
-durable scheduled measurement, and a Postgres-backed ledger + checkpointer.
+Phase 2 added the **Performance** vertical + **Creative Studio** service, with the orchestrator
+routing between verticals and arbitrating **shared budget** and **brand voice**. Next is breadth +
+**supervised autonomy** (raise `auto_approve_under_usd` so cheap, reversible, unblocked actions
+skip the queue), then more roles. Still stubbed: live GA4/GSC + ad-platform connectors (drop in
+behind `MetricsProvider` / MCP), durable scheduled measurement, and a Postgres-backed ledger +
+checkpointer. Memory and measurement before breadth — see `docs/design.md`.

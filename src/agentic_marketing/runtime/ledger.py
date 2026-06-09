@@ -54,3 +54,10 @@ class OutcomeLedger:
             for e in self._entries.values()
             if e.report is not None and e.action.tenant_id == tenant_id
         ]
+
+    def committed_spend(self, tenant_id: str) -> float:
+        """Total cost of shipped actions for a tenant — the basis for shared
+        budget arbitration across competing briefs."""
+        return sum(
+            e.action.cost_usd for e in self._entries.values() if e.action.tenant_id == tenant_id
+        )

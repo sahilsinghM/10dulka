@@ -18,11 +18,13 @@ class MCPConnector:
     scopes: list[str] = field(default_factory=list)
 
 
-# Phase 0 connector catalog for the Content & SEO wedge.
-CONTENT_SEO_CONNECTORS: list[MCPConnector] = [
+# Default connector catalog across the Content/SEO + Performance verticals.
+DEFAULT_CONNECTORS: list[MCPConnector] = [
     MCPConnector("google_search_console", "http", "https://mcp.example/gsc", ["read"]),
     MCPConnector("ga4", "http", "https://mcp.example/ga4", ["read"]),
     MCPConnector("cms", "http", "https://mcp.example/cms", ["read", "draft"]),
+    MCPConnector("google_ads", "http", "https://mcp.example/google-ads", ["read", "spend"]),
+    MCPConnector("meta_ads", "http", "https://mcp.example/meta-ads", ["read", "spend"]),
     MCPConnector("slack", "http", "https://mcp.example/slack", ["notify"]),
 ]
 
@@ -31,7 +33,7 @@ class ConnectorRegistry:
     """Lookup for the MCP connectors a tenant/agent is allowed to use."""
 
     def __init__(self, connectors: list[MCPConnector] | None = None) -> None:
-        self._by_name = {c.name: c for c in (connectors or CONTENT_SEO_CONNECTORS)}
+        self._by_name = {c.name: c for c in (connectors or DEFAULT_CONNECTORS)}
 
     def get(self, name: str) -> MCPConnector | None:
         return self._by_name.get(name)
