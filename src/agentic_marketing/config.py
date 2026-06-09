@@ -27,12 +27,22 @@ class Settings(BaseSettings):
     # URL for cross-restart, multi-process resume in production.
     database_url: str = ""
 
+    # GA4 connector: real metrics for the Analytics agent. credentials_path is a
+    # Google service-account JSON; property_id is the default GA4 property (a
+    # per-tenant property overrides it via tenant config). Empty -> stub metrics.
+    ga4_property_id: str = ""
+    ga4_credentials_path: str = ""
+
     # CORS origins for the web console (comma-separated).
     cors_origins: str = "http://localhost:3000"
 
     @property
     def llm_enabled(self) -> bool:
         return bool(self.anthropic_api_key)
+
+    @property
+    def ga4_enabled(self) -> bool:
+        return bool(self.ga4_credentials_path)
 
     @property
     def cors_origin_list(self) -> list[str]:

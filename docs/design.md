@@ -177,7 +177,10 @@ Four layers, with explicit promotion/decay policy:
 - **Memory plane:** vector DB (per-tenant) + warehouse + graph + object store, fronted by a
   **memory service** with read/write/reflect APIs (build, or wrap Mem0/Zep/Letta to start).
 - **Tool/integration plane:** **MCP servers per connector** + the credential vault + scoped,
-  audited tool permissions. (Reuse existing MCP servers where they exist.)
+  audited tool permissions. (Reuse existing MCP servers where they exist.) *Status:* the first real
+  connector — **GA4** (Google Analytics Data API) — is wired behind `MetricsProvider`, resolving a
+  per-tenant property and degrading to a stub when unconfigured; remaining connectors + the OAuth
+  vault are pending.
 - **Data plane:** per-tenant ingestion (Fivetran/Segment) → warehouse → reverse-ETL back to tools.
 - **Governance plane (front-and-center because copilot):** **approval inbox**, guardrails,
   budget caps, brand/compliance/claims checks, full **audit log**, and an **eval harness**.

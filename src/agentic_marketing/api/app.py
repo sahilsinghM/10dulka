@@ -17,6 +17,7 @@ from ..runtime.measurement import MeasurementService
 from ..runtime.registry import BriefRegistry
 from ..runtime.tenants import TenantStore
 from ..tools.mcp import ConnectorRegistry
+from ..tools.metrics import make_metrics_provider
 
 app = FastAPI(title="Agentic Marketing - Operator Console API")
 
@@ -36,7 +37,9 @@ _registry = BriefRegistry()
 _connectors = ConnectorRegistry()
 _tenants = TenantStore()
 _audit = AuditLog()
-_analytics = AnalyticsAgent(_memory)
+# Real GA4 metrics when configured (per-tenant property), else deterministic stub.
+_metrics = make_metrics_provider(property_for=lambda tid: _tenants.get(tid).ga4_property_id)
+_analytics = AnalyticsAgent(_memory, provider=_metrics)
 _measurement = MeasurementService(_ledger, _analytics, _memory, audit=_audit)
 _orchestrator = Orchestrator()
 _graph = build_graph(memory=_memory, ledger=_ledger, tenant_lookup=_tenants.get, audit=_audit)
@@ -124,6 +127,7 @@ class TenantConfig(BaseModel):
     monthly_budget_usd: float | None = None
     auto_approve_under_usd: float | None = None
     banned_claims: list[str] | None = None
+    ga4_property_id: str | None = None
 
 
 def _tenant_config_dict(t) -> dict:
@@ -133,6 +137,7 @@ def _tenant_config_dict(t) -> dict:
         "monthly_budget_usd": t.monthly_budget_usd,
         "auto_approve_under_usd": t.auto_approve_under_usd,
         "banned_claims": t.banned_claims,
+        "ga4_property_id": t.ga4_property_id,
     }
 
 
@@ -197,12 +202,13 @@ def system_health(tenant_id: str | None = None) -> dict:
         "llm_enabled": _settings.llm_enabled,
         "memory_backend": _memory.backend,
         "checkpointer": "postgres" if _settings.database_url else "in-memory",
+        "metrics_provider": "ga4" if _settings.ga4_enabled else "stub",
         "connectors": [
             {
                 "name": c.name,
                 "transport": c.transport,
                 "scopes": c.scopes,
-                "status": "configured (stub)",
+                "status": "live" if (c.name == "ga4" and _settings.ga4_enabled) else "stub",
             }
             for c in _connectors.list()
         ],

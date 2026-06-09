@@ -3,7 +3,7 @@ from __future__ import annotations
 from ..memory.store import MemoryStore
 from ..models import OutcomeReport, Verdict
 from ..runtime.ledger import LedgerEntry
-from ..tools.metrics import MetricsProvider, StubMetricsProvider
+from ..tools.metrics import MetricsProvider, make_metrics_provider
 
 WIN_THRESHOLD_PCT = 5.0
 LOSS_THRESHOLD_PCT = -5.0
@@ -25,7 +25,7 @@ class AnalyticsAgent:
         provider: MetricsProvider | None = None,
     ) -> None:
         self.memory = memory
-        self.provider = provider or StubMetricsProvider()
+        self.provider = provider or make_metrics_provider()
 
     def measure(
         self, entry: LedgerEntry, provider: MetricsProvider | None = None

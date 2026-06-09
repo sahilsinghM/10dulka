@@ -50,7 +50,7 @@ reversible actions to supervised autonomy.
 | `orchestrator/` | CMO agent: decompose brief → route + ROI reporting |
 | `agents/` | verticals `content_seo` + `performance` + `lifecycle`; horizontal services `analytics` + `creative` |
 | `memory/` | Mem0 wrapper, per-tenant namespacing |
-| `tools/` | MCP connector registry + metrics provider (GA4/GSC drop-in) |
+| `tools/` | connector registry + **GA4 metrics provider (live)** behind `MetricsProvider` |
 | `governance/` | `ProposedAction` guardrails + approval policy |
 | `api/` | FastAPI: approval inbox + read endpoints (briefs / approvals / system health) |
 | `web/` | Next.js operator console (dashboard + approvals + briefs + audit + settings) |
@@ -103,6 +103,22 @@ npm run dev                                              # http://localhost:3000
 Walk the loop in the browser: **New brief** → it appears in **Approvals** → Approve → status flips to
 shipped → open the brief → **Measure** → the **Dashboard** win-rate / counts update live.
 
+## Connectors (GA4 is live)
+
+The Analytics agent measures `organic_sessions` from **real GA4** when configured, comparing the
+last *N* days vs the prior *N* (the action's measurement window). Unconfigured, or for metrics GA4
+can't answer (e.g. `pipeline`), it falls back to the deterministic stub — so the loop never breaks.
+
+```bash
+pip install -e ".[ga4]"
+export GA4_CREDENTIALS_PATH=/path/to/service-account.json   # read access to the property
+# default property, or set per-tenant via PUT /tenants/{id}/config {"ga4_property_id": "..."}
+export GA4_PROPERTY_ID=123456789
+```
+
+`GET /system/health` then reports `metrics_provider: ga4` and the `ga4` connector as `live`. Other
+connectors (GSC, ad platforms, CMS, Slack) remain catalog stubs.
+
 ## Eval harness
 
 ```bash
@@ -114,7 +130,8 @@ Deterministic and offline — gate every orchestrator/agent change on it (also r
 ## Next
 
 The full Phase 0–3 spine is in place (4 MECE roles + 2 horizontal services, durable HITL,
-compounding memory, arbitration, supervised autonomy, audit, evals). Remaining productionization:
-more verticals; **live connectors** (GA4/GSC + ad platforms behind `MetricsProvider` / MCP, with a
-per-tenant OAuth vault); durable **scheduled measurement**; Postgres-backed ledger / checkpointer /
-registry / audit; and observability (Langfuse/LangSmith). See `docs/design.md`.
+compounding memory, arbitration, supervised autonomy, audit, evals) and the **first real connector
+(GA4)** is wired. Remaining productionization: more connectors + a per-tenant **OAuth credential
+vault** (GA4 today reads a service-account file from env); durable **scheduled measurement**;
+Postgres-backed ledger / checkpointer / registry / audit; and observability (Langfuse/LangSmith).
+See `docs/design.md`.

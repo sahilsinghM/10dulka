@@ -21,6 +21,9 @@ dev = [
     "pytest>=8.0.0",
     "ruff>=0.4.0",
 ]
+ga4 = [
+    "google-analytics-data>=0.18.0",
+]
 
 [build-system]
 requires = ["hatchling"]

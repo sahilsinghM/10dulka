@@ -23,6 +23,7 @@ class Tenant(BaseModel):
     name: str
     monthly_budget_usd: float = 0.0           # 0 = no cap configured
     brand_voice: str = ""                     # shared brand voice both verticals read
+    ga4_property_id: str = ""                  # tenant's GA4 property for live metrics
     banned_claims: list[str] = Field(default_factory=list)
     # Copilot default: 0 means every action needs human approval. Raising this
     # (with reversibility checks) is how you graduate to supervised autonomy.
