@@ -177,7 +177,10 @@ Four layers, with explicit promotion/decay policy:
 - **Memory plane:** vector DB (per-tenant) + warehouse + graph + object store, fronted by a
   **memory service** with read/write/reflect APIs (build, or wrap Mem0/Zep/Letta to start).
 - **Tool/integration plane:** **MCP servers per connector** + the credential vault + scoped,
-  audited tool permissions. (Reuse existing MCP servers where they exist.)
+  audited tool permissions. (Reuse existing MCP servers where they exist.) *Status:* the first real
+  connector — **GA4** (Google Analytics Data API) — is wired behind `MetricsProvider`, resolving a
+  per-tenant property and degrading to a stub when unconfigured; remaining connectors + the OAuth
+  vault are pending.
 - **Data plane:** per-tenant ingestion (Fivetran/Segment) → warehouse → reverse-ETL back to tools.
 - **Governance plane (front-and-center because copilot):** **approval inbox**, guardrails,
   budget caps, brand/compliance/claims checks, full **audit log**, and an **eval harness**.
@@ -210,12 +213,19 @@ as preference signal** — the system gets more trusted over time, which is the 
   to let an agent draft. Build: orchestrator + that 1 sub-agent + org memory + approval inbox +
   3–4 MCP connectors. *Success = the human approves agent proposals and outcomes get written back
   to memory.*
-- **Phase 1 — Close the measurement loop.** Add **Analytics agent (8)** so outcomes feed memory
-  and the orchestrator can report ROI. Add the **reflection** step. Now memory actually compounds.
-- **Phase 2 — Add one adjacent vertical** (e.g., Performance 5 next to Content 3) and the
-  **Creative Studio (10)** service. Test orchestrator arbitration (shared budget, shared brand voice).
-- **Phase 3 — Breadth + supervised autonomy.** Expand role coverage; flip low-risk actions to
-  auto-approve within guardrails; harden evals/guardrails.
+- **Phase 1 — Close the measurement loop.** ✅ *Shipped.* Analytics agent (role 8) measures
+  outcomes, the reflection step distils a reusable lesson into per-role memory, and the
+  orchestrator reports ROI. Metrics stubbed/injectable (GA4/GSC drop-in behind `MetricsProvider`);
+  measurement is API-triggered (durable scheduling deferred to Phase 2-3).
+- **Phase 2 — Add one adjacent vertical.** ✅ *Shipped.* Performance agent (role 5) next to
+  Content/SEO + the Creative Studio (role 10) service; orchestrator now classifies/routes between
+  verticals and arbitrates **shared budget** (blocks spend past the tenant cap across competing
+  briefs) and **shared brand voice** (both verticals read it).
+- **Phase 3 — Breadth + supervised autonomy.** ✅ *Shipped.* Added the Lifecycle vertical (role 6);
+  per-tenant autonomy threshold so cheap/reversible/unblocked actions auto-ship (a lifecycle email
+  ships itself; a paid campaign still needs a human); an append-only **audit log** (system vs human
+  actor) through the graph + measurement; and a deterministic **eval harness** (golden scenarios for
+  routing / guardrails / autonomy) runnable as `python -m agentic_marketing.evals`.
 - **Cross-cutting from day 1:** per-tenant isolation, audit log, **eval harness** (golden tasks +
   outcome scoring), observability (Langfuse/LangSmith). These are the difference between a demo
   and a product.

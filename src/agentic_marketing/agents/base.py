@@ -30,5 +30,5 @@ class SubAgent(ABC):
         self.registry = registry or ConnectorRegistry()
 
     @abstractmethod
-    def run(self, brief: Brief) -> AgentResult:
+    def run(self, brief: Brief, brand_voice: str = "") -> AgentResult:
         ...

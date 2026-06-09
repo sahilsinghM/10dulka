@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from ..agents.content_seo import ContentSeoAgent
+from ..agents.creative import CreativeStudio
+from ..agents.lifecycle import LifecycleAgent
+from ..agents.performance import PerformanceAgent
 from ..governance.guardrails import apply_guardrails, requires_human_approval
 from ..memory.store import MemoryStore
 from ..models import Brief, Decision, ProposedAction, Tenant
 from ..orchestrator.cmo_agent import Orchestrator
+from .audit import AuditLog
 from .checkpointer import make_checkpointer
+from .ledger import OutcomeLedger
 from .state import CampaignState
 
 TenantLookup = Callable[[str], Tenant]
@@ -20,6 +26,8 @@ def build_graph(
     memory: MemoryStore | None = None,
     tenant_lookup: TenantLookup | None = None,
     checkpointer: Any | None = None,
+    ledger: OutcomeLedger | None = None,
+    audit: AuditLog | None = None,
 ):
     """Wire the Phase 0 orchestration graph:
 
@@ -32,7 +40,12 @@ def build_graph(
     """
     memory = memory or MemoryStore.create()
     orchestrator = Orchestrator()
-    agents = {"content_seo": ContentSeoAgent(memory)}
+    creative = CreativeStudio(memory)
+    agents = {
+        "content_seo": ContentSeoAgent(memory),
+        "performance": PerformanceAgent(memory, creative),
+        "lifecycle": LifecycleAgent(memory),
+    }
     tenant_lookup = tenant_lookup or (lambda tid: Tenant(id=tid, name=tid))
 
     def orchestrate(state: CampaignState) -> CampaignState:
@@ -42,8 +55,18 @@ def build_graph(
     def run_agent(state: CampaignState) -> CampaignState:
         brief = Brief(**state["brief"])
         tenant = tenant_lookup(brief.tenant_id)
-        result = agents[state["route"]].run(brief)
+        result = agents[state["route"]].run(brief, tenant.brand_voice)
         actions = [apply_guardrails(a, tenant) for a in result.proposed_actions]
+        # Orchestrator arbitrates shared budget across competing briefs.
+        committed = ledger.committed_spend(brief.tenant_id) if ledger is not None else 0.0
+        actions = orchestrator.arbitrate_budget(actions, tenant, committed)
+        if audit is not None:
+            for a in actions:
+                audit.record(
+                    brief.tenant_id, brief.id, "proposed",
+                    action_id=a.id, role=a.role, action=a.action,
+                    cost_usd=a.cost_usd, blocked=a.blocked, block_reasons=a.block_reasons,
+                )
         return {
             "draft": result.draft,
             "proposed_actions": [a.model_dump(mode="json") for a in actions],
@@ -69,6 +92,20 @@ def build_graph(
             role=state.get("route"),
             metadata={"brief_id": brief.id, "decision": decision},
         )
+        # Shipped -> enqueue for later measurement (the rich lesson is written
+        # by the MeasurementService once the metric window is observed).
+        if ledger is not None and decision == Decision.approve.value:
+            now = datetime.now(timezone.utc)
+            for raw in state.get("proposed_actions", []):
+                action = ProposedAction(**raw)
+                ledger.enqueue(action, now + timedelta(days=action.measure_after_days))
+        if audit is not None:
+            audit.record(
+                brief.tenant_id, brief.id, "decision",
+                decision=decision,
+                actor="system" if approval.get("auto") else "human",
+                shipped=decision == Decision.approve.value,
+            )
         return {"result": {"decision": decision, "shipped": decision == Decision.approve.value}}
 
     g = StateGraph(CampaignState)

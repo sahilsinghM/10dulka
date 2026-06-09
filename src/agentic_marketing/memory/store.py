@@ -30,6 +30,10 @@ class MemoryStore:
             client = None
         return cls(client=client)
 
+    @property
+    def backend(self) -> str:
+        return "mem0" if self._client is not None else "in-process"
+
     @staticmethod
     def _scope(tenant_id: str, role: str | None = None) -> str:
         return f"{tenant_id}:{role}" if role else tenant_id
