@@ -15,6 +15,7 @@ export default function BriefDetailPage() {
     { refreshInterval: 5000 },
   );
 
+  const [manual, setManual] = useState(false);
   const [baseline, setBaseline] = useState(100);
   const [observed, setObserved] = useState(150);
   const [busy, setBusy] = useState(false);
@@ -26,7 +27,13 @@ export default function BriefDetailPage() {
     setBusy(true);
     setErr(null);
     try {
-      await api.measure(id, Number(baseline), Number(observed));
+      // Default: live — let the configured provider (GA4 or stub) measure.
+      // Only inject baseline/observed when the operator opts into a manual demo.
+      if (manual) {
+        await api.measure(id, Number(baseline), Number(observed));
+      } else {
+        await api.measure(id);
+      }
       mutate();
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -71,18 +78,38 @@ export default function BriefDetailPage() {
 
       {b.status === "shipped" && (
         <div className="panel">
-          <h3>Measure outcome (offline demo)</h3>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 12 }}>
-            <label>
-              Baseline
-              <input type="number" value={baseline} onChange={(e) => setBaseline(+e.target.value)} />
-            </label>
-            <label>
-              Observed
-              <input type="number" value={observed} onChange={(e) => setObserved(+e.target.value)} />
-            </label>
+          <h3>Measure outcome</h3>
+          <p className="muted">
+            Live: uses the configured metrics provider (GA4 when set, else the stub). Toggle manual
+            to inject demo numbers instead.
+          </p>
+          <label style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <input type="checkbox" checked={manual} onChange={(e) => setManual(e.target.checked)} />
+            Inject manual metrics (demo)
+          </label>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 8 }}>
+            {manual && (
+              <>
+                <label>
+                  Baseline
+                  <input
+                    type="number"
+                    value={baseline}
+                    onChange={(e) => setBaseline(+e.target.value)}
+                  />
+                </label>
+                <label>
+                  Observed
+                  <input
+                    type="number"
+                    value={observed}
+                    onChange={(e) => setObserved(+e.target.value)}
+                  />
+                </label>
+              </>
+            )}
             <button className="primary" disabled={busy} onClick={runMeasure}>
-              Measure
+              {manual ? "Measure (manual)" : "Measure (live)"}
             </button>
           </div>
           {err && <p className="error">{err}</p>}

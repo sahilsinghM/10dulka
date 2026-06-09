@@ -86,27 +86,47 @@ def build_graph(
         brief = Brief(**state["brief"])
         approval = state.get("approval") or {}
         decision = approval.get("decision", Decision.reject.value)
+        edited_payload = approval.get("edited_payload")
+        edited_action_id = approval.get("action_id")
+
+        actions = [ProposedAction(**raw) for raw in state.get("proposed_actions", [])]
+        # A guardrail-blocked action must never ship, even on a human approve.
+        shippable = (
+            [a for a in actions if not a.blocked]
+            if decision == Decision.approve.value
+            else []
+        )
+        shipped = bool(shippable)
+
         memory.remember(
             brief.tenant_id,
-            f"Brief '{brief.goal}' -> decision={decision}.",
+            f"Brief '{brief.goal}' -> decision={decision}, shipped={shipped}.",
             role=state.get("route"),
-            metadata={"brief_id": brief.id, "decision": decision},
+            metadata={"brief_id": brief.id, "decision": decision, "shipped": shipped},
         )
+
         # Shipped -> enqueue for later measurement (the rich lesson is written
         # by the MeasurementService once the metric window is observed).
-        if ledger is not None and decision == Decision.approve.value:
+        if ledger is not None:
             now = datetime.now(timezone.utc)
-            for raw in state.get("proposed_actions", []):
-                action = ProposedAction(**raw)
+            for action in shippable:
+                # Honour operator edits on the action that actually ships.
+                if edited_payload and action.id == edited_action_id:
+                    action.payload = {**action.payload, **edited_payload}
                 ledger.enqueue(action, now + timedelta(days=action.measure_after_days))
+
         if audit is not None:
             audit.record(
                 brief.tenant_id, brief.id, "decision",
                 decision=decision,
                 actor="system" if approval.get("auto") else "human",
-                shipped=decision == Decision.approve.value,
+                shipped=shipped,
+                blocked_skipped=[
+                    a.id for a in actions
+                    if a.blocked and decision == Decision.approve.value
+                ],
             )
-        return {"result": {"decision": decision, "shipped": decision == Decision.approve.value}}
+        return {"result": {"decision": decision, "shipped": shipped}}
 
     g = StateGraph(CampaignState)
     g.add_node("orchestrate", orchestrate)

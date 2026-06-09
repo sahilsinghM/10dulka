@@ -87,7 +87,9 @@ def submit_decision(brief_id: str, decision: ApprovalDecision) -> dict:
         raise HTTPException(status_code=409, detail="No pending approval for this brief")
     state = _graph.invoke(Command(resume=decision.model_dump(mode="json")), cfg)
     result = state.get("result") or {}
-    _registry.set_status(brief_id, "shipped" if result.get("decision") == "approve" else "rejected")
+    # "shipped" is only true if something actually shipped (a blocked action,
+    # even when approved, does not), so trust the result flag, not the verb.
+    _registry.set_status(brief_id, "shipped" if result.get("shipped") else "rejected")
     return {"brief_id": brief_id, "result": result}
 
 
