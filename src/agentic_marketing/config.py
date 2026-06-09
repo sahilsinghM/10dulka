@@ -27,9 +27,16 @@ class Settings(BaseSettings):
     # URL for cross-restart, multi-process resume in production.
     database_url: str = ""
 
+    # CORS origins for the web console (comma-separated).
+    cors_origins: str = "http://localhost:3000"
+
     @property
     def llm_enabled(self) -> bool:
         return bool(self.anthropic_api_key)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
 @lru_cache

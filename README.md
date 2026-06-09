@@ -43,13 +43,14 @@ reversible actions to supervised autonomy.
 
 | Path | Plane |
 |---|---|
-| `runtime/` | LangGraph graph, state, durable checkpointer, outcome ledger, measurement service |
+| `runtime/` | LangGraph graph, state, durable checkpointer, outcome ledger, measurement service, brief registry |
 | `orchestrator/` | CMO agent: decompose brief → route + ROI reporting |
 | `agents/` | base sub-agent + `content_seo` wedge + `analytics` (role 8) |
 | `memory/` | Mem0 wrapper, per-tenant namespacing |
 | `tools/` | MCP connector registry + metrics provider (GA4/GSC drop-in) |
 | `governance/` | `ProposedAction` guardrails + approval policy |
-| `api/` | FastAPI approval inbox |
+| `api/` | FastAPI: approval inbox + read endpoints (briefs / approvals / system health) |
+| `web/` | Next.js operator console (health dashboard + approval inbox) |
 
 ## Quickstart
 
@@ -79,6 +80,25 @@ curl -s localhost:8000/briefs/<brief_id>/measure -H 'content-type: application/j
 # Start a similar brief -> its draft now carries the learned lesson; see the ROI report
 curl -s localhost:8000/tenants/acme/report
 ```
+
+## Web console (operator UI)
+
+A Next.js SPA in `web/` gives the human a surface to **view system health** and **act** (the copilot
+loop): a health dashboard (API / LLM / memory / checkpointer status, connectors, agents, pipeline +
+ROI KPIs), an **approval inbox** (approve / edit / reject proposed actions), a briefs table + detail
+(with a Measure control), and a new-brief form. Tenant selector, no auth (v1).
+
+```bash
+# 1. backend
+uvicorn agentic_marketing.api.app:app --reload          # http://localhost:8000
+
+# 2. frontend (new terminal)
+cd web && npm install && cp .env.example .env.local      # NEXT_PUBLIC_API_BASE=http://localhost:8000
+npm run dev                                              # http://localhost:3000
+```
+
+Walk the loop in the browser: **New brief** → it appears in **Approvals** → Approve → status flips to
+shipped → open the brief → **Measure** → the **Dashboard** win-rate / counts update live.
 
 ## Next (Phase 2+)
 
