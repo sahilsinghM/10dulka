@@ -60,4 +60,27 @@ export interface Health {
     verdicts: { win: number; loss: number; neutral: number };
     avg_lift_pct: number;
   } | null;
+  autonomy: {
+    auto_approve_under_usd: number;
+    monthly_budget_usd: number;
+    committed_spend: number;
+    remaining_budget: number | null;
+    brand_voice_set: boolean;
+  } | null;
+}
+
+export interface TenantConfig {
+  tenant_id: string;
+  brand_voice: string;
+  monthly_budget_usd: number;
+  auto_approve_under_usd: number;
+  banned_claims: string[];
+}
+
+export interface AuditEvent {
+  ts: string;
+  tenant_id: string;
+  brief_id: string;
+  event: string;
+  detail: Record<string, unknown>;
 }

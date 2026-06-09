@@ -54,6 +54,23 @@ export default function Dashboard() {
         </>
       )}
 
+      {h.autonomy && (
+        <>
+          <h2>Autonomy &amp; budget</h2>
+          <section className="cards">
+            <StatusCard
+              label="Mode"
+              value={h.autonomy.auto_approve_under_usd > 0 ? "supervised" : "copilot"}
+              ok={h.autonomy.auto_approve_under_usd > 0}
+            />
+            <Kpi label="Auto-approve under $" value={h.autonomy.auto_approve_under_usd} />
+            <Kpi label="Budget $" value={h.autonomy.monthly_budget_usd} />
+            <Kpi label="Committed $" value={h.autonomy.committed_spend} />
+            <Kpi label="Remaining $" value={h.autonomy.remaining_budget ?? 0} />
+          </section>
+        </>
+      )}
+
       <h2>Agents</h2>
       <ul>
         {h.agents.map((a) => (

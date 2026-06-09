@@ -10,7 +10,8 @@ guardrails + a human-in-the-loop approval inbox, on LangGraph), **Phase 1** (an 
 that *closes the measurement loop*: a shipped action is measured, the outcome is reflected into a
 reusable lesson, and the next similar brief retrieves it — so the org compounds), and **Phase 2**
 (a second **Performance** vertical + a **Creative Studio** service, with the orchestrator routing
-between verticals and arbitrating shared budget + brand voice).
+between verticals and arbitrating shared budget + brand voice), and **Phase 3** (a **Lifecycle**
+vertical, per-tenant **supervised autonomy**, an **audit log**, and an **eval harness**).
 
 > Full first-principles design (MECE role taxonomy, metrics, data sources, tools, memory
 > architecture, build sequence, and landscape) lives in `docs/design.md`.
@@ -47,12 +48,12 @@ reversible actions to supervised autonomy.
 |---|---|
 | `runtime/` | LangGraph graph, state, durable checkpointer, outcome ledger, measurement service, brief registry |
 | `orchestrator/` | CMO agent: decompose brief → route + ROI reporting |
-| `agents/` | verticals `content_seo` + `performance`; horizontal services `analytics` + `creative` |
+| `agents/` | verticals `content_seo` + `performance` + `lifecycle`; horizontal services `analytics` + `creative` |
 | `memory/` | Mem0 wrapper, per-tenant namespacing |
 | `tools/` | MCP connector registry + metrics provider (GA4/GSC drop-in) |
 | `governance/` | `ProposedAction` guardrails + approval policy |
 | `api/` | FastAPI: approval inbox + read endpoints (briefs / approvals / system health) |
-| `web/` | Next.js operator console (health dashboard + approval inbox) |
+| `web/` | Next.js operator console (dashboard + approvals + briefs + audit + settings) |
 
 ## Quickstart
 
@@ -102,11 +103,18 @@ npm run dev                                              # http://localhost:3000
 Walk the loop in the browser: **New brief** → it appears in **Approvals** → Approve → status flips to
 shipped → open the brief → **Measure** → the **Dashboard** win-rate / counts update live.
 
-## Next (Phase 3+)
+## Eval harness
 
-Phase 2 added the **Performance** vertical + **Creative Studio** service, with the orchestrator
-routing between verticals and arbitrating **shared budget** and **brand voice**. Next is breadth +
-**supervised autonomy** (raise `auto_approve_under_usd` so cheap, reversible, unblocked actions
-skip the queue), then more roles. Still stubbed: live GA4/GSC + ad-platform connectors (drop in
-behind `MetricsProvider` / MCP), durable scheduled measurement, and a Postgres-backed ledger +
-checkpointer. Memory and measurement before breadth — see `docs/design.md`.
+```bash
+python -m agentic_marketing.evals      # golden scenarios: routing, guardrails, autonomy
+```
+
+Deterministic and offline — gate every orchestrator/agent change on it (also run by `pytest`).
+
+## Next
+
+The full Phase 0–3 spine is in place (4 MECE roles + 2 horizontal services, durable HITL,
+compounding memory, arbitration, supervised autonomy, audit, evals). Remaining productionization:
+more verticals; **live connectors** (GA4/GSC + ad platforms behind `MetricsProvider` / MCP, with a
+per-tenant OAuth vault); durable **scheduled measurement**; Postgres-backed ledger / checkpointer /
+registry / audit; and observability (Langfuse/LangSmith). See `docs/design.md`.

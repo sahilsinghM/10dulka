@@ -10,10 +10,12 @@ from ..config import get_settings
 from ..memory.store import MemoryStore
 from ..models import ApprovalDecision, Brief
 from ..orchestrator.cmo_agent import Orchestrator
+from ..runtime.audit import AuditLog
 from ..runtime.graph import build_graph
 from ..runtime.ledger import OutcomeLedger
 from ..runtime.measurement import MeasurementService
 from ..runtime.registry import BriefRegistry
+from ..runtime.tenants import TenantStore
 from ..tools.mcp import ConnectorRegistry
 
 app = FastAPI(title="Agentic Marketing - Operator Console API")
@@ -32,10 +34,12 @@ _memory = MemoryStore.create()
 _ledger = OutcomeLedger()
 _registry = BriefRegistry()
 _connectors = ConnectorRegistry()
+_tenants = TenantStore()
+_audit = AuditLog()
 _analytics = AnalyticsAgent(_memory)
-_measurement = MeasurementService(_ledger, _analytics, _memory)
+_measurement = MeasurementService(_ledger, _analytics, _memory, audit=_audit)
 _orchestrator = Orchestrator()
-_graph = build_graph(memory=_memory, ledger=_ledger)
+_graph = build_graph(memory=_memory, ledger=_ledger, tenant_lookup=_tenants.get, audit=_audit)
 
 
 # ---- Write endpoints (drive the runtime) -----------------------------------
@@ -112,7 +116,41 @@ def measure(brief_id: str, body: MeasureBody | None = None) -> dict:
 
 @app.get("/tenants")
 def list_tenants() -> dict:
-    return {"tenants": _registry.tenants()}
+    return {"tenants": sorted(set(_registry.tenants()) | set(_tenants.ids()))}
+
+
+class TenantConfig(BaseModel):
+    brand_voice: str | None = None
+    monthly_budget_usd: float | None = None
+    auto_approve_under_usd: float | None = None
+    banned_claims: list[str] | None = None
+
+
+def _tenant_config_dict(t) -> dict:
+    return {
+        "tenant_id": t.id,
+        "brand_voice": t.brand_voice,
+        "monthly_budget_usd": t.monthly_budget_usd,
+        "auto_approve_under_usd": t.auto_approve_under_usd,
+        "banned_claims": t.banned_claims,
+    }
+
+
+@app.get("/tenants/{tenant_id}/config")
+def get_tenant_config(tenant_id: str) -> dict:
+    return _tenant_config_dict(_tenants.get(tenant_id))
+
+
+@app.put("/tenants/{tenant_id}/config")
+def set_tenant_config(tenant_id: str, cfg: TenantConfig) -> dict:
+    """Set per-tenant governance: budget cap, autonomy threshold (raise above 0 to
+    auto-approve cheap/reversible/unblocked actions), brand voice, banned claims."""
+    return _tenant_config_dict(_tenants.upsert(tenant_id, **cfg.model_dump(exclude_none=True)))
+
+
+@app.get("/audit")
+def audit_log(tenant_id: str | None = None, brief_id: str | None = None) -> dict:
+    return {"events": _audit.query(tenant_id=tenant_id, brief_id=brief_id)}
 
 
 @app.get("/briefs")
@@ -140,6 +178,20 @@ def system_health(tenant_id: str | None = None) -> dict:
     def count(status: str) -> int:
         return sum(1 for r in briefs if r.status == status)
 
+    autonomy = None
+    if tenant_id:
+        t = _tenants.get(tenant_id)
+        committed = _ledger.committed_spend(tenant_id)
+        autonomy = {
+            "auto_approve_under_usd": t.auto_approve_under_usd,
+            "monthly_budget_usd": t.monthly_budget_usd,
+            "committed_spend": committed,
+            "remaining_budget": (t.monthly_budget_usd - committed)
+            if t.monthly_budget_usd
+            else None,
+            "brand_voice_set": bool(t.brand_voice),
+        }
+
     return {
         "api": "ok",
         "llm_enabled": _settings.llm_enabled,
@@ -157,6 +209,7 @@ def system_health(tenant_id: str | None = None) -> dict:
         "agents": [
             {"role": "content_seo", "kind": "vertical"},
             {"role": "performance", "kind": "vertical"},
+            {"role": "lifecycle", "kind": "vertical"},
             {"role": "analytics", "kind": "horizontal"},
             {"role": "creative", "kind": "horizontal"},
         ],
@@ -168,6 +221,7 @@ def system_health(tenant_id: str | None = None) -> dict:
             "pending_measurement": len(_ledger.pending(tenant_id)),
         },
         "roi": _orchestrator.report(tenant_id, _ledger) if tenant_id else None,
+        "autonomy": autonomy,
     }
 
 

@@ -218,8 +218,11 @@ as preference signal** — the system gets more trusted over time, which is the 
   Content/SEO + the Creative Studio (role 10) service; orchestrator now classifies/routes between
   verticals and arbitrates **shared budget** (blocks spend past the tenant cap across competing
   briefs) and **shared brand voice** (both verticals read it).
-- **Phase 3 — Breadth + supervised autonomy.** Expand role coverage; flip low-risk actions to
-  auto-approve within guardrails; harden evals/guardrails.
+- **Phase 3 — Breadth + supervised autonomy.** ✅ *Shipped.* Added the Lifecycle vertical (role 6);
+  per-tenant autonomy threshold so cheap/reversible/unblocked actions auto-ship (a lifecycle email
+  ships itself; a paid campaign still needs a human); an append-only **audit log** (system vs human
+  actor) through the graph + measurement; and a deterministic **eval harness** (golden scenarios for
+  routing / guardrails / autonomy) runnable as `python -m agentic_marketing.evals`.
 - **Cross-cutting from day 1:** per-tenant isolation, audit log, **eval harness** (golden tasks +
   outcome scoring), observability (Langfuse/LangSmith). These are the difference between a demo
   and a product.

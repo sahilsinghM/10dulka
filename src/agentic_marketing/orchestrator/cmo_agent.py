@@ -17,13 +17,19 @@ class Orchestrator:
         # Decompose a high-level goal into sub-briefs. Phase 0 = identity.
         return [brief]
 
-    # Keywords that route a brief to the paid/performance vertical.
+    # Keywords routing a brief to a vertical (checked in priority order).
+    _LIFECYCLE_HINTS = (
+        "email", "nurture", "lifecycle", "onboarding", "retention", "churn", "win-back", "drip",
+        "newsletter",
+    )
     _PAID_HINTS = ("paid", "ads", "ad ", "ppc", "campaign", "performance", "google ads", "meta")
 
     def route(self, brief: Brief) -> str:
-        # Map a brief to exactly one owning sub-agent role (MECE). Phase 2 adds a
-        # second vertical, so the orchestrator now classifies intent.
+        # Map a brief to exactly one owning sub-agent role (MECE). The orchestrator
+        # classifies intent across the verticals.
         text = f"{brief.goal} {brief.channel or ''}".lower()
+        if any(h in text for h in self._LIFECYCLE_HINTS):
+            return "lifecycle"
         if any(h in text for h in self._PAID_HINTS):
             return "performance"
         return "content_seo"

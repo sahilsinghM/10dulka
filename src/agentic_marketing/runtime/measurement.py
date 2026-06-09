@@ -4,6 +4,7 @@ from ..agents.analytics import AnalyticsAgent
 from ..memory.store import MemoryStore
 from ..models import OutcomeReport, ProposedAction, Verdict
 from ..tools.metrics import MetricsProvider, StubMetricsProvider
+from .audit import AuditLog
 from .ledger import OutcomeLedger
 
 
@@ -13,11 +14,16 @@ class MeasurementService:
     """
 
     def __init__(
-        self, ledger: OutcomeLedger, analytics: AnalyticsAgent, memory: MemoryStore
+        self,
+        ledger: OutcomeLedger,
+        analytics: AnalyticsAgent,
+        memory: MemoryStore,
+        audit: AuditLog | None = None,
     ) -> None:
         self.ledger = ledger
         self.analytics = analytics
         self.memory = memory
+        self.audit = audit
 
     def measure_brief(
         self,
@@ -36,6 +42,12 @@ class MeasurementService:
             report = self.analytics.measure(entry, provider=use_provider)
             self.ledger.record(report)
             self._reflect(report, entry.action)
+            if self.audit is not None:
+                self.audit.record(
+                    report.tenant_id, report.brief_id, "measured",
+                    action_id=report.action_id, metric=report.metric,
+                    verdict=report.verdict.value, lift_pct=report.lift_pct,
+                )
             reports.append(report)
         return reports
 

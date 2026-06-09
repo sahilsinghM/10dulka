@@ -1,4 +1,4 @@
-import type { BriefDetail, BriefSummary, Health } from "./types";
+import type { AuditEvent, BriefDetail, BriefSummary, Health, TenantConfig } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
@@ -47,4 +47,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ baseline, observed }),
     }),
+  tenantConfig: (tenant: string) => req<TenantConfig>(`/tenants/${q(tenant)}/config`),
+  setTenantConfig: (tenant: string, cfg: Partial<Omit<TenantConfig, "tenant_id">>) =>
+    req<TenantConfig>(`/tenants/${q(tenant)}/config`, {
+      method: "PUT",
+      body: JSON.stringify(cfg),
+    }),
+  audit: (tenant: string) => req<{ events: AuditEvent[] }>(`/audit?tenant_id=${q(tenant)}`),
 };

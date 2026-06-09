@@ -12,6 +12,8 @@ export function Nav() {
         <Link href="/approvals">Approvals</Link>
         <Link href="/briefs">Briefs</Link>
         <Link href="/new">New brief</Link>
+        <Link href="/audit">Audit</Link>
+        <Link href="/settings">Settings</Link>
       </nav>
       <TenantSelector />
     </header>
