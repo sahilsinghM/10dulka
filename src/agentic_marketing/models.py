@@ -58,6 +58,9 @@ class ProposedAction(BaseModel):
     cost_usd: float = 0.0
     reversibility: Reversibility = Reversibility.reversible
     payload: dict[str, Any] = Field(default_factory=dict)
+    # How this action should be measured once it ships (declared by the agent).
+    success_metric: str | None = None
+    measure_after_days: int = 0
     # Stamped by guardrails:
     blocked: bool = False
     block_reasons: list[str] = Field(default_factory=list)
@@ -79,3 +82,26 @@ class ApprovalDecision(BaseModel):
     note: str | None = None
     decided_by: str | None = None
     decided_at: datetime = Field(default_factory=_now)
+
+
+class Verdict(str, Enum):
+    win = "win"
+    loss = "loss"
+    neutral = "neutral"
+
+
+class OutcomeReport(BaseModel):
+    """The Analytics agent's measurement of a shipped action vs a baseline."""
+
+    id: str = Field(default_factory=lambda: _id("outcome"))
+    tenant_id: str
+    brief_id: str
+    action_id: str
+    role: str                                  # originating agent (e.g. content_seo)
+    metric: str
+    window_days: int
+    baseline: float
+    observed: float
+    lift_pct: float
+    verdict: Verdict
+    measured_at: datetime = Field(default_factory=_now)

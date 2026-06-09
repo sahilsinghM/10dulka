@@ -5,8 +5,10 @@ specialized **marketing sub-agents** (one per MECE role). Each sub-agent has its
 memory, MCP connectors, skills, and context. Humans stay in the loop: agents *propose*, people
 *approve*, and outcomes are written back to memory so the system compounds.
 
-This repo is the **Phase 0 wedge**: orchestrator + a single Content & SEO sub-agent + Mem0
-memory + guardrails + a human-in-the-loop approval inbox, wired on LangGraph.
+This repo covers **Phase 0** (orchestrator + a single Content & SEO sub-agent + Mem0 memory +
+guardrails + a human-in-the-loop approval inbox, on LangGraph) and **Phase 1** (an Analytics
+agent that *closes the measurement loop*: a shipped action is measured, the outcome is reflected
+into a reusable lesson, and the next similar brief retrieves it — so the org compounds).
 
 > Full first-principles design (MECE role taxonomy, metrics, data sources, tools, memory
 > architecture, build sequence, and landscape) lives in `docs/design.md`.
@@ -41,11 +43,11 @@ reversible actions to supervised autonomy.
 
 | Path | Plane |
 |---|---|
-| `runtime/` | LangGraph graph, state, durable checkpointer |
-| `orchestrator/` | CMO agent: decompose brief → route |
-| `agents/` | base sub-agent + `content_seo` wedge |
+| `runtime/` | LangGraph graph, state, durable checkpointer, outcome ledger, measurement service |
+| `orchestrator/` | CMO agent: decompose brief → route + ROI reporting |
+| `agents/` | base sub-agent + `content_seo` wedge + `analytics` (role 8) |
 | `memory/` | Mem0 wrapper, per-tenant namespacing |
-| `tools/` | MCP connector registry |
+| `tools/` | MCP connector registry + metrics provider (GA4/GSC drop-in) |
 | `governance/` | `ProposedAction` guardrails + approval policy |
 | `api/` | FastAPI approval inbox |
 
@@ -69,10 +71,19 @@ curl -s localhost:8000/briefs -H 'content-type: application/json' \
 # Approve it (use the brief_id and a proposed action id from above)
 curl -s localhost:8000/briefs/<brief_id>/decision -H 'content-type: application/json' \
   -d '{"action_id":"<act_id>","decision":"approve"}'
+
+# Measure the outcome (inject metrics offline) -> reflects a lesson into memory
+curl -s localhost:8000/briefs/<brief_id>/measure -H 'content-type: application/json' \
+  -d '{"baseline":100,"observed":150}'
+
+# Start a similar brief -> its draft now carries the learned lesson; see the ROI report
+curl -s localhost:8000/tenants/acme/report
 ```
 
-## Next (Phase 1+)
+## Next (Phase 2+)
 
-Add the **Analytics agent** to close the measurement loop (so reflections are grounded in
-outcomes), then a second vertical (Performance) + Creative service. Memory and measurement come
-before breadth — see `docs/design.md`.
+With the measurement loop closed, add a second vertical (Performance, role 5) next to Content/SEO
+plus the Creative Studio service, and test orchestrator arbitration (shared budget / brand voice).
+Then breadth + supervised autonomy. Memory and measurement come before breadth — see
+`docs/design.md`. Still stubbed for now: live GA4/GSC connectors (drop in behind `MetricsProvider`),
+durable scheduled measurement, and a Postgres-backed ledger + checkpointer.

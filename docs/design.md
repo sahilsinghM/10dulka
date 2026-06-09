@@ -210,8 +210,10 @@ as preference signal** — the system gets more trusted over time, which is the 
   to let an agent draft. Build: orchestrator + that 1 sub-agent + org memory + approval inbox +
   3–4 MCP connectors. *Success = the human approves agent proposals and outcomes get written back
   to memory.*
-- **Phase 1 — Close the measurement loop.** Add **Analytics agent (8)** so outcomes feed memory
-  and the orchestrator can report ROI. Add the **reflection** step. Now memory actually compounds.
+- **Phase 1 — Close the measurement loop.** ✅ *Shipped.* Analytics agent (role 8) measures
+  outcomes, the reflection step distils a reusable lesson into per-role memory, and the
+  orchestrator reports ROI. Metrics stubbed/injectable (GA4/GSC drop-in behind `MetricsProvider`);
+  measurement is API-triggered (durable scheduling deferred to Phase 2-3).
 - **Phase 2 — Add one adjacent vertical** (e.g., Performance 5 next to Content 3) and the
   **Creative Studio (10)** service. Test orchestrator arbitration (shared budget, shared brand voice).
 - **Phase 3 — Breadth + supervised autonomy.** Expand role coverage; flip low-risk actions to

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from langgraph.graph import END, START, StateGraph
@@ -11,6 +12,7 @@ from ..memory.store import MemoryStore
 from ..models import Brief, Decision, ProposedAction, Tenant
 from ..orchestrator.cmo_agent import Orchestrator
 from .checkpointer import make_checkpointer
+from .ledger import OutcomeLedger
 from .state import CampaignState
 
 TenantLookup = Callable[[str], Tenant]
@@ -20,6 +22,7 @@ def build_graph(
     memory: MemoryStore | None = None,
     tenant_lookup: TenantLookup | None = None,
     checkpointer: Any | None = None,
+    ledger: OutcomeLedger | None = None,
 ):
     """Wire the Phase 0 orchestration graph:
 
@@ -69,6 +72,13 @@ def build_graph(
             role=state.get("route"),
             metadata={"brief_id": brief.id, "decision": decision},
         )
+        # Shipped -> enqueue for later measurement (the rich lesson is written
+        # by the MeasurementService once the metric window is observed).
+        if ledger is not None and decision == Decision.approve.value:
+            now = datetime.now(timezone.utc)
+            for raw in state.get("proposed_actions", []):
+                action = ProposedAction(**raw)
+                ledger.enqueue(action, now + timedelta(days=action.measure_after_days))
         return {"result": {"decision": decision, "shipped": decision == Decision.approve.value}}
 
     g = StateGraph(CampaignState)

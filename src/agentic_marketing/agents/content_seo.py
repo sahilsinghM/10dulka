@@ -6,7 +6,22 @@ from .base import AgentResult, SubAgent
 
 SYSTEM_PROMPT = """You are the Content & SEO specialist in an agentic marketing org.
 Given a brief, produce a concise SEO content plan: target query, search intent,
-title, H2 outline, and a short intro draft. Stay on-brand and factual."""
+title, H2 outline, and a short intro draft. Stay on-brand and factual. Apply any
+prior lessons you are given."""
+
+
+def _render_lessons(context: list) -> list[str]:
+    """Pull readable text out of recalled memory items (Mem0 dicts or the
+    in-process fallback's ``{text, metadata}`` shape)."""
+    lines: list[str] = []
+    for item in context:
+        if isinstance(item, dict):
+            text = item.get("text") or item.get("memory") or item.get("content")
+        else:
+            text = getattr(item, "text", None) or str(item)
+        if text:
+            lines.append(str(text))
+    return lines
 
 
 class ContentSeoAgent(SubAgent):
@@ -34,6 +49,8 @@ class ContentSeoAgent(SubAgent):
             projected_impact="Incremental non-brand organic sessions over 60-90 days.",
             cost_usd=0.0,
             reversibility=Reversibility.reversible,
+            success_metric="organic_sessions",
+            measure_after_days=90,
             payload={"body": draft},
         )
         return AgentResult(role=self.role, draft=draft, proposed_actions=[action])
@@ -46,7 +63,7 @@ class ContentSeoAgent(SubAgent):
         from langchain_anthropic import ChatAnthropic
 
         llm = ChatAnthropic(model=settings.model, api_key=settings.anthropic_api_key)
-        ctx = "\n".join(str(c) for c in context) or "(no prior memory)"
+        ctx = "\n".join(_render_lessons(context)) or "(no prior memory)"
         msg = llm.invoke(
             [
                 ("system", SYSTEM_PROMPT),
@@ -57,11 +74,13 @@ class ContentSeoAgent(SubAgent):
 
     @staticmethod
     def _stub_draft(brief: Brief, context: list) -> str:
+        lessons = _render_lessons(context)
+        learned = "\n".join(f"- {line}" for line in lessons) if lessons else "(no prior memory)"
         return (
             f"# {brief.goal}\n\n"
             "**Target intent:** informational / commercial\n\n"
             "## Outline\n- What & why\n- How it works\n- Comparison\n- FAQ\n\n"
             f"_Intro draft:_ A practical guide to {brief.goal}. "
             "(LLM disabled - set ANTHROPIC_API_KEY for a full draft.)\n\n"
-            f"_Memory context used:_ {len(list(context))} item(s)."
+            f"## What we've learned\n{learned}"
         )
